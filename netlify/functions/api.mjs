@@ -129,7 +129,7 @@ export default async (req) => {
         if (hit) return J(hit);
         const rk = "rl:" + s.username + ":" + Math.floor(Date.now() / 60000);
         const cur = (await sess.get(rk, { type: "json" })) || { n: 0 };
-        if (cur.n >= 20) return J({ error: "Too many runs. Please wait a minute." }, 429);
+        if (cur.n >= 40) return J({ error: "Too many runs. Please wait a minute and try again." }, 429);
         await sess.setJSON(rk, { n: cur.n + 1, exp: Date.now() + 120000 });
         let j, st;
         try {
