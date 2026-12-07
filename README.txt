@@ -46,10 +46,10 @@ run through Judge0 when this build is deployed.
 Without JUDGE0_URL the Execute button shows "not set up yet".
 
 
-USING OnlineCompiler.io (free plan, Judge0-compatible)
-------------------------------------------------------
-JUDGE0_URL = https://api.onlinecompiler.io/api/judge0
-JUDGE0_KEY = your OnlineCompiler.io API key  (sent as the X-Auth-Token header)
-Set both in Netlify > Site settings > Environment variables, then redeploy.
-Never put the key inside index.html or any file that is committed to GitHub.
-Only programs that need a real compiler call the service. Repeated identical runs are served from a cache and cost nothing.
+USING OnlineCompiler.io (free plan)
+-----------------------------------
+The server function calls https://api.onlinecompiler.io/api/run-code-sync/ with compiler gcc-15, g++-15 or python-3.14.
+In Netlify > Site settings > Environment variables add:  OC_KEY = your OnlineCompiler.io API key
+(JUDGE0_KEY also works as the name). Then redeploy the whole folder: BOTH index.html and netlify/functions/api.mjs.
+Never put the key in index.html or any file that is committed to GitHub.
+Only programs that need a real compiler call the service. Repeated identical runs are served from a cache.

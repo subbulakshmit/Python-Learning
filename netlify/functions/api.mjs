@@ -113,6 +113,49 @@ export default async (req) => {
         }));
         return J({ users: out, feedback: await list(fbs) });
       }
+      case "run": {
+        const s = await auth();
+        if (!s) return J({ error: "Please sign in again." }, 401);
+        const ids = { "C": "gcc-15", "C++": "g++-15", "Python": "python-3.14" }, compiler = ids[b.lang];
+        if (!compiler) return J({ error: "Unsupported language." }, 400);
+        const code = String(b.code || "");
+        if (!code.trim() || code.length > 20000) return J({ error: "Program is empty or too long." }, 400);
+        const key = process.env.OC_KEY || process.env.JUDGE0_KEY;
+        if (!key) return J({ error: "Running online is not set up yet: add the OC_KEY environment variable in Netlify." }, 503);
+        const input = String(b.stdin || "");
+        const runs = getStore("pylab-runs");
+        const ck = crypto.createHash("sha256").update([compiler, code, input].join("\u0001")).digest("hex");
+        const hit = await runs.get(ck, { type: "json" });
+        if (hit) return J(hit);
+        const rk = "rl:" + s.username + ":" + Math.floor(Date.now() / 60000);
+        const cur = (await sess.get(rk, { type: "json" })) || { n: 0 };
+        if (cur.n >= 20) return J({ error: "Too many runs. Please wait a minute." }, 429);
+        await sess.setJSON(rk, { n: cur.n + 1, exp: Date.now() + 120000 });
+        let j, st;
+        try {
+          const resp = await fetch("https://api.onlinecompiler.io/api/run-code-sync/", {
+            method: "POST",
+            headers: { "Authorization": key, "Content-Type": "application/json" },
+            body: JSON.stringify({ compiler, code, input }),
+          });
+          st = resp.status;
+          const txt = await resp.text();
+          try { j = JSON.parse(txt); } catch { j = { raw: txt }; }
+          if (!resp.ok) return J({ error: "The compiler service answered " + st + ": " + String(j.detail || j.message || j.error || j.raw || "").slice(0, 300) }, 502);
+        } catch {
+          return J({ error: "The compiler service could not be reached." }, 502);
+        }
+        const errTxt = j.error || j.errors || j.stderr || j.compile_output || "";
+        const ok = j.status === "success";
+        const out = {
+          stdout: String(j.output || "").slice(0, 20000),
+          stderr: (typeof errTxt === "string" ? errTxt : JSON.stringify(errTxt)).slice(0, 4000),
+          compile: "",
+          status: ok ? "Accepted" : String(j.status || "error"),
+        };
+        if (ok) { try { await runs.setJSON(ck, out); } catch { /* cache is optional */ } }
+        return J(out);
+      }
       case "logout": {
         if (b.token) await sess.delete(String(b.token));
         return J({ ok: true });
